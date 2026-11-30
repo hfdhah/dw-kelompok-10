@@ -1,0 +1,68 @@
+<Schema name="schema-pembelian">
+  <Dimension type="TimeDimension" visible="true" name="Waktu">
+    <Hierarchy name="New Hierarchy 0" visible="true" hasAll="true" primaryKey="tanggal_key">
+      <Table name="dim_tanggal" alias="">
+      </Table>
+      <Level name="Tahun" visible="true" column="tahun" uniqueMembers="false" levelType="TimeYears">
+      </Level>
+      <Level name="Kuartal" visible="true" column="kuartal" uniqueMembers="false" levelType="TimeQuarters">
+      </Level>
+      <Level name="Bulan" visible="true" column="bulan" nameColumn="nama_bulan" uniqueMembers="false" levelType="TimeMonths">
+      </Level>
+      <Level name="Tanggal" visible="true" column="tanggal" uniqueMembers="false" levelType="TimeDays">
+      </Level>
+    </Hierarchy>
+  </Dimension>
+  <Cube name="Cube Pembelian" visible="true" cache="true" enabled="true">
+    <Table name="fact_pembelian" alias="">
+    </Table>
+    <DimensionUsage source="Waktu" name="Waktu" visible="true" foreignKey="tanggal_key">
+    </DimensionUsage>
+    <Dimension type="StandardDimension" visible="true" foreignKey="produk_key" name="Produk">
+      <Hierarchy name="New Hierarchy 0" visible="true" hasAll="true" primaryKey="produk_key">
+        <Table name="dim_produk" alias="">
+        </Table>
+        <Level name="Produk" visible="true" table="dim_produk" column="nama_produk" uniqueMembers="false">
+        </Level>
+      </Hierarchy>
+    </Dimension>
+    <Dimension type="StandardDimension" visible="true" foreignKey="vendor_key" name="Vendor">
+      <Hierarchy name="New Hierarchy 0" visible="true" hasAll="true" primaryKey="vendor_key">
+        <Table name="dim_vendor" alias="">
+        </Table>
+        <Level name="Vendor" visible="true" table="dim_vendor" column="nama_vendor" uniqueMembers="false">
+        </Level>
+      </Hierarchy>
+    </Dimension>
+    <Dimension type="StandardDimension" visible="true" foreignKey="metode_kirim_key" name="Metode Kirim">
+      <Hierarchy name="New Hierarchy 0" visible="true" hasAll="true" primaryKey="metode_kirim_key">
+        <Table name="dim_metode_kirim" alias="">
+        </Table>
+        <Level name="Metode Kirim" visible="true" table="dim_metode_kirim" column="nama_metode_kirim" uniqueMembers="false">
+        </Level>
+      </Hierarchy>
+    </Dimension>
+    <Dimension type="StandardDimension" visible="true" foreignKey="karyawan_key" name="Karyawan">
+      <Hierarchy name="New Hierarchy 0" visible="true" hasAll="true" primaryKey="karyawan_key">
+        <Table name="dim_karyawan" alias="">
+        </Table>
+        <Level name="Karyawan" visible="true" table="dim_karyawan" column="nama_karyawan" uniqueMembers="false">
+        </Level>
+      </Hierarchy>
+    </Dimension>
+    <Measure name="Jumlah Dipesan" column="jumlah_dipesan" aggregator="sum" visible="true">
+    </Measure>
+    <Measure name="Jumlah Diterima" column="jumlah_diterima" aggregator="sum" visible="true">
+    </Measure>
+    <Measure name="Jumlah Ditolak" column="jumlah_ditolak" aggregator="sum" visible="true">
+    </Measure>
+    <Measure name="Nilai Pembelian" column="nilai_pembelian" aggregator="sum" visible="true">
+    </Measure>
+    <Measure name="Rata-rata Harga Satuan" column="harga_satuan" aggregator="avg" visible="true">
+    </Measure>
+    <Measure name="Keterlambatan Kirim" column="selisih_hari_kirim" aggregator="avg" visible="true">
+    </Measure>
+    <CalculatedMember name="Persentase Penolakan" formatString="" formula="IIF([Measures].[Jumlah Dipesan] = 0, NULL, ([Measures].[Jumlah Ditolak] / [Measures].[Jumlah Dipesan]) * 100)" dimension="Measures" visible="true">
+    </CalculatedMember>
+  </Cube>
+</Schema>
