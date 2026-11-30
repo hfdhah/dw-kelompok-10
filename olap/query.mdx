@@ -1,0 +1,98 @@
+```sql
+-- ==============================================================================
+-- FILE      : olap/query.mdx
+-- PROYEK    : Data Warehouse AdventureWorks - Proses Bisnis Pembelian
+-- KELOMPOK  : 10
+-- MODUL     : Tugas Pekan 13 / Steering Review Pekan 14
+-- KETERANGAN: Kumpulan Kueri MDX untuk Menjawab 6 Pertanyaan Bisnis Piagam Proyek
+-- ==============================================================================
+
+-- ==============================================================================
+-- PERTANYAAN BISNIS 1:
+-- "Vendor mana yang memiliki rasio penolakan barang tertinggi per tahun?"
+-- Dimensi : Vendor, Waktu (Tahun)
+-- Measures: Jumlah Dipesan, Jumlah Ditolak, Persentase Penolakan (Calculated Member)
+-- ==============================================================================
+
+SELECT 
+    NON EMPTY {
+        [Measures].[Jumlah Dipesan], 
+        [Measures].[Jumlah Ditolak], 
+        [Measures].[Persentase Penolakan]
+    } ON COLUMNS,
+    NON EMPTY Crossjoin(
+        [Waktu.New Hierarchy 0].[Tahun].Members, 
+        [Vendor.New Hierarchy 0].[Vendor].Members
+    ) ON ROWS
+FROM [Cube Pembelian];
+
+-- ==============================================================================
+-- PERTANYAAN BISNIS 2:
+-- "Bagaimana tren total nilai pembelian produk setiap kuartal?"
+-- Dimensi : Produk, Waktu (Tahun 2013 Kuartal 3)
+-- Measure : Nilai Pembelian
+-- ==============================================================================
+
+SELECT 
+    NON EMPTY [Measures].[Nilai Pembelian] ON COLUMNS,
+    NON EMPTY [Produk.New Hierarchy 0].[Produk].Members ON ROWS
+FROM [Cube Pembelian]
+WHERE ([Waktu.New Hierarchy 0].[2013].[3]);
+
+-- ==============================================================================
+-- PERTANYAAN BISNIS 3:
+-- "Metode kirim mana yang paling sering melebihi batas waktu (due date) per tahun?"
+-- Dimensi : Metode Kirim, Waktu (Tahun)
+-- Measure : Keterlambatan Kirim (Rata-rata hari keterlambatan)
+-- ==============================================================================
+
+SELECT 
+    p.nama_produk,
+    ROUND(SUM(f.nilai_pembelian), 2) AS total_nilai_pembelian
+FROM fact_pembelian f
+JOIN dim_tanggal t ON f.tanggal_key = t.tanggal_key
+JOIN dim_produk p ON f.produk_key = p.produk_key
+WHERE t.tahun = 2013 AND t.kuartal = 3
+GROUP BY p.nama_produk
+ORDER BY p.nama_produk ASC;
+
+-- ==============================================================================
+-- PERTANYAAN BISNIS 4:
+-- "Produk apa yang paling banyak dibeli (qty) per kuartal?"
+-- Dimensi : Produk, Waktu (Tahun 2013 Kuartal 3)
+-- Measure : Jumlah Dipesan
+-- ==============================================================================
+
+SELECT 
+    NON EMPTY [Waktu.New Hierarchy 0].[Tahun].Members ON COLUMNS,
+    NON EMPTY [Metode Kirim.New Hierarchy 0].[Metode Kirim].Members ON ROWS
+FROM [Cube Pembelian]
+WHERE ([Measures].[Keterlambatan Kirim]);
+
+-- ==============================================================================
+-- PERTANYAAN BISNIS 5:
+-- "Vendor mana yang mendominasi total nilai pembelian untuk pengadaan produk tertentu?"
+-- Dimensi : Vendor, Produk (HL Crankarm)
+-- Measure : Nilai Pembelian
+-- ==============================================================================
+
+SELECT 
+    NON EMPTY [Measures].[Jumlah Dipesan] ON COLUMNS,
+    NON EMPTY [Produk.New Hierarchy 0].[Produk].Members ON ROWS
+FROM [Cube Pembelian]
+WHERE ([Waktu.New Hierarchy 0].[2013].[3]);
+
+-- ==============================================================================
+-- PERTANYAAN BISNIS 6:
+-- "Karyawan (buyer) mana yang menangani nilai pembelian terbesar per tahun?"
+-- Dimensi : Karyawan, Waktu (Tahun 2011)
+-- Measure : Nilai Pembelian
+-- ==============================================================================
+
+SELECT 
+    NON EMPTY [Measures].[Nilai Pembelian] ON COLUMNS,
+    NON EMPTY [Vendor.New Hierarchy 0].[Vendor].Members ON ROWS
+FROM [Cube Pembelian]
+WHERE ([Produk.New Hierarchy 0].[HL Crankarm]);
+
+```sql
