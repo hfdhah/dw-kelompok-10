@@ -1,0 +1,6 @@
+<c:set var="analysisUrl" value="http://localhost/northwind/app/analysis.html"/>
+<nav class="pv-nav" aria-label="Laman">
+  <a href="http://localhost/northwind/app/index.html">Dashboard</a>
+  <a href="http://localhost/northwind/app/analysis.html">Analysis</a>
+  <a href="./" aria-current="page">OLAP view</a>
+</nav>
