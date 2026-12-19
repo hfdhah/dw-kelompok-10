@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- schema-pembelian.xml | Mondrian 3. Cube "Pembelian AdventureWorks" di atas star schema dwh_kelompok_10 (MySQL).
+     Grain fakta: satu baris per baris pesanan pembelian (PO detail). -->
+<Schema name="PembelianDW">
+  <Cube name="Pembelian AdventureWorks">
+    <Table name="fact_pembelian"/>
+
+    <Dimension name="Waktu" type="TimeDimension" foreignKey="tanggal_key">
+      <Hierarchy hasAll="true" allMemberName="Semua Waktu" primaryKey="tanggal_key">
+        <Table name="dim_tanggal"/>
+        <Level name="Tahun" column="tahun" type="Numeric" uniqueMembers="true" levelType="TimeYears"/>
+        <Level name="Kuartal" column="kuartal" type="Numeric" uniqueMembers="false" levelType="TimeQuarters"/>
+        <Level name="Bulan" column="bulan" nameColumn="nama_bulan" ordinalColumn="bulan" type="Numeric" uniqueMembers="false" levelType="TimeMonths"/>
+      </Hierarchy>
+    </Dimension>
+
+    <Dimension name="Produk" foreignKey="produk_key">
+      <Hierarchy hasAll="true" allMemberName="Semua Produk" primaryKey="produk_key">
+        <Table name="dim_produk"/>
+        <Level name="Kategori" column="kategori" type="String" uniqueMembers="true"/>
+        <Level name="Subkategori" column="subkategori" type="String" uniqueMembers="false"/>
+        <Level name="Produk" column="product_id" nameColumn="nama_produk" type="Numeric" uniqueMembers="true"/>
+      </Hierarchy>
+    </Dimension>
+
+    <Dimension name="Vendor" foreignKey="vendor_key">
+      <Hierarchy hasAll="true" allMemberName="Semua Vendor" primaryKey="vendor_key">
+        <Table name="dim_vendor"/>
+        <Level name="Rating Kredit" column="rating_kredit" type="Numeric" uniqueMembers="true"/>
+        <Level name="Vendor" column="vendor_id" nameColumn="nama_vendor" type="Numeric" uniqueMembers="true"/>
+      </Hierarchy>
+    </Dimension>
+
+    <Dimension name="Karyawan" foreignKey="karyawan_key">
+      <Hierarchy hasAll="true" allMemberName="Semua Karyawan" primaryKey="karyawan_key">
+        <Table name="dim_karyawan"/>
+        <Level name="Jabatan" column="jabatan" type="String" uniqueMembers="false"/>
+        <Level name="Karyawan" column="employee_id" nameColumn="nama_karyawan" type="Numeric" uniqueMembers="true"/>
+      </Hierarchy>
+    </Dimension>
+
+    <Dimension name="Metode Kirim" foreignKey="metode_kirim_key">
+      <Hierarchy hasAll="true" allMemberName="Semua Metode" primaryKey="metode_kirim_key">
+        <Table name="dim_metode_kirim"/>
+        <Level name="Metode Kirim" column="nama_metode_kirim" type="String" uniqueMembers="true"/>
+      </Hierarchy>
+    </Dimension>
+
+    <Measure name="Nilai Pembelian" column="nilai_pembelian" aggregator="sum" formatString="#,##0.00"/>
+    <Measure name="Jumlah Dipesan" column="jumlah_dipesan" aggregator="sum" formatString="#,##0"/>
+    <Measure name="Jumlah Diterima" column="jumlah_diterima" aggregator="sum" formatString="#,##0"/>
+    <Measure name="Jumlah Ditolak" column="jumlah_ditolak" aggregator="sum" formatString="#,##0"/>
+    <Measure name="Jumlah PO" column="purchase_order_id" aggregator="distinct-count" formatString="#,##0"/>
+    <!-- AVG mengabaikan NULL, jadi PO tanpa tanggal kirim tidak ikut -->
+    <Measure name="Rata-rata Selisih Hari Kirim" column="selisih_hari_kirim" aggregator="avg" formatString="#,##0.0"/>
+
+    <CalculatedMember name="Persen Ditolak" dimension="Measures"
+        formula="IIf([Measures].[Jumlah Diterima] = 0, NULL, [Measures].[Jumlah Ditolak] / [Measures].[Jumlah Diterima])">
+      <CalculatedMemberProperty name="FORMAT_STRING" value="0.0%"/>
+    </CalculatedMember>
+    <CalculatedMember name="Nilai per PO" dimension="Measures"
+        formula="IIf([Measures].[Jumlah PO] = 0, NULL, [Measures].[Nilai Pembelian] / [Measures].[Jumlah PO])">
+      <CalculatedMemberProperty name="FORMAT_STRING" value="#,##0.00"/>
+    </CalculatedMember>
+  </Cube>
+</Schema>
