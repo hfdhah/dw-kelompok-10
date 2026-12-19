@@ -11,7 +11,8 @@ Terdapat tiga elemen utama dalam perancangan OLAP Cube, yaitu:
 * Dimensi dan Hierarki, sudut pandang yang digunakan untuk menganalisis measure berdasarkan tingkatan tertentu. Contohnya, dimensi waktu memiliki hierarki tahun, kuartal, bulan, dan tanggal.  
 * Calculated Member, Ukuran baru yang diperoleh melalui perhitungan rumus dari measure yang sudah ada, misalnya menghitung rasio persentase penolakan barang. 
 
-![][image1]
+<img width="128" height="159" alt="image" src="https://github.com/user-attachments/assets/dcf0a859-92f1-410b-944f-ba0a40d32bef" />
+
 
 2. ## **Dokumen Desain Cube**
 
