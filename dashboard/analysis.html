@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analisis Pembelian AdventureWorks</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+/* ---------- khusus laman analysis ---------- */
+.hero{padding:34px 0 22px;border-bottom:1px solid var(--line);background:var(--panel)}
+.eyebrow{display:inline-block;font-size:13px;font-weight:650;color:var(--accent);background:var(--accent-soft);padding:3px 10px;border-radius:999px}
+.hero h1{font-size:clamp(26px,4vw,38px);line-height:1.15;margin:12px 0 8px;max-width:22ch}
+.hero .lede{font-size:17px;color:var(--muted);max-width:68ch;margin:0}
+.toc{position:sticky;top:52px;z-index:20;background:var(--panel);border-bottom:1px solid var(--line)}
+.toc .wrap{display:flex;gap:4px;overflow-x:auto;padding-top:6px;padding-bottom:6px}
+.toc a{white-space:nowrap;text-decoration:none;color:var(--muted);font-weight:600;font-size:14px;padding:6px 10px;border-radius:6px}
+.toc a:hover{background:var(--panel2);color:var(--ink)}
+section{padding-top:30px;scroll-margin-top:110px}
+section h2{font-size:24px;margin:0 0 4px}
+section .sub{color:var(--muted);margin:0 0 10px;max-width:75ch}
+.schema{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:13px;color:var(--muted);margin:0 0 14px}
+.schema .tag{font-weight:700;color:var(--ink);background:var(--panel2);border:1px solid var(--line);padding:1px 8px;border-radius:5px}
+.schema a.olap{margin-left:auto;font-weight:650;text-decoration:none;border:1px solid var(--accent);color:var(--accent);padding:4px 10px;border-radius:6px;white-space:nowrap}
+.schema a.olap:hover{background:var(--accent-soft)}
+.tile .lbl{font-size:13px;color:var(--muted)}
+.tile .val{font-size:28px;font-weight:750;margin:2px 0;font-variant-numeric:tabular-nums}
+.tile .ket{font-size:13px;color:var(--muted)}
+.temuan h3{margin-bottom:8px}
+.temuan p,.temuan li{max-width:72ch}
+.temuan ol,.temuan ul{padding-left:20px;margin:0}
+.temuan li{margin-bottom:8px}
+.keyfind{margin-top:14px;border-left:4px solid var(--accent)}
+/* angka yang diisi dari API: garis bawah titik, judul menunjukkan asal angka */
+b[data-v]{font-variant-numeric:tabular-nums;border-bottom:1px dotted var(--muted);cursor:help}
+b[data-v].basi{background:#F8E1D8;color:var(--down);border-bottom:2px solid var(--down)}
+.banner{display:none;background:#F8E1D8;color:var(--down);border:1px solid #E7B9A8;border-radius:8px;padding:12px 16px;margin-top:16px;font-weight:600}
+.banner.on{display:block}
+.find{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;padding:12px 0;border-bottom:1px dashed var(--line)}
+.find:last-child{border-bottom:0}
+.find .ic{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;color:#fff;background:var(--warn)}
+.find.info .ic{background:var(--accent)}
+.find b.t{display:block}
+.recs ol{padding-left:22px;margin:0}.recs li{margin-bottom:12px;max-width:80ch}.recs li b.t{display:block}
+th.sort{cursor:pointer;user-select:none}th.sort::after{content:" ↕";color:var(--muted);font-weight:400}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+.filters input{min-width:280px;flex:1;max-width:360px}
+.pager{display:flex;align-items:center;gap:10px;margin-top:10px}
+.pager button{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:6px 12px;cursor:pointer}
+.pager button:disabled{opacity:.4;cursor:default}
+@media (max-width:620px){.toc{top:0}section{scroll-margin-top:60px}}
+</style>
+</head>
+<body>
+<div id="appnav"></div>
+<header class="hero"><div class="wrap">
+  <span class="eyebrow">Analisis · cube Pembelian AdventureWorks</span>
+  <h1>Pembelian AdventureWorks</h1>
+  <p class="lede">Analisis atas <b data-v="ringkasan.jumlah_po" data-f="bil"></b> pesanan pembelian dari <b data-v="ringkasan.awal" data-f="tgl"></b> sampai <b data-v="ringkasan.akhir" data-f="tgl"></b>.
+    Angka dihitung langsung dari star schema saat laman ini dibuka. Kalimat narasi perlu dibaca dan disesuaikan tim dengan temuan yang sebenarnya.</p>
+  <div class="err" id="err" hidden></div>
+</div></header>
+<nav class="toc"><div class="wrap"><a href="#ringkasan">Ringkasan</a><a href="#waktu">Waktu</a><a href="#produk">Produk</a><a href="#vendor">Vendor</a><a href="#karyawan">Karyawan</a><a href="#pengiriman">Pengiriman</a><a href="#data">Catatan data</a><a href="#rekomendasi">Rekomendasi</a><a href="#jelajah">Penjelajah PO</a></div></nav>
+<main class="wrap">
+
+<section id="ringkasan"><h2>Ringkasan</h2><p class="sub">Empat angka utama untuk seluruh periode data.</p>
+  <div class="grid g4">
+    <div class="card tile"><div class="lbl">Nilai pembelian</div><div class="val"><b data-v="ringkasan.nilai_pembelian" data-f="jt"></b></div><div class="ket">Measure Nilai Pembelian</div></div>
+    <div class="card tile"><div class="lbl">Jumlah PO</div><div class="val"><b data-v="ringkasan.jumlah_po" data-f="bil"></b></div><div class="ket">Measure Jumlah PO (distinct)</div></div>
+    <div class="card tile"><div class="lbl">Nilai per PO</div><div class="val"><b data-v="ringkasan.nilai_per_po" data-f="rp"></b></div><div class="ket">Calculated member Nilai per PO</div></div>
+    <div class="card tile"><div class="lbl">Barang ditolak</div><div class="val"><b data-v="ringkasan.persen_ditolak" data-f="pct"></b></div><div class="ket">Calculated member Persen Ditolak</div></div>
+  </div>
+  <div class="card temuan keyfind"><h3>Temuan utama</h3><ol>
+    <li>Periode <b data-v="d.g.label" data-f="teks"></b> berubah <b data-v="d.g.naik" data-f="pct"></b> dibanding periode yang sama tahun sebelumnya.</li>
+    <li>Sepuluh vendor terbesar menerima <b data-v="konsentrasi.top10" data-f="pct"></b> nilai pembelian, dari <b data-v="ringkasan.vendor_aktif" data-f="bil"></b> vendor aktif.</li>
+    <li>Barang ditolak paling tinggi di kategori <b data-v="d.kat_tolak.kategori" data-f="teks"></b> (<b data-v="d.kat_tolak.persen_ditolak" data-f="pct"></b>), dibanding rata-rata <b data-v="ringkasan.persen_ditolak" data-f="pct"></b>.</li>
+  </ol></div>
+</section>
+
+<section id="waktu"><h2>Waktu</h2><p class="sub">Bagaimana pembelian bergerak dari bulan ke bulan, dan perubahannya jika dibandingkan secara adil.</p>
+  <p class="schema">Dari schema.xml: <span class="tag">Dimensi Waktu</span> Tahun › Kuartal › Bulan <span class="tag">Measure</span> Nilai Pembelian, Jumlah PO <a class="olap" data-olap="waktu">Telusuri di OLAP view</a></p>
+  <div class="grid g2">
+    <div class="card"><h3>Nilai pembelian dan jumlah PO per bulan</h3><div class="chartbox"><canvas id="cBulan"></canvas></div></div>
+    <div class="card temuan"><h3>Apa yang terlihat</h3>
+      <p>Data mencakup <b data-v="ringkasan.awal" data-f="bln"></b> sampai <b data-v="ringkasan.akhir" data-f="bln"></b>. Total per tahun tidak bisa dibandingkan langsung jika periodenya tidak penuh, jadi dipakai periode yang sama-sama ada datanya.</p>
+      <p><b data-v="d.g.label" data-f="teks"></b>: <b data-v="d.g.nilai" data-f="rp"></b> melawan <b data-v="d.g.nilai_lalu" data-f="rp"></b> (<b data-v="d.g.naik" data-f="pct"></b>).</p>
+      <p>Bulan terakhir hanya berisi PO sampai <b data-v="kualitas.bulan_terakhir.tanggal_akhir" data-f="tgl"></b> (<b data-v="kualitas.bulan_terakhir.hari_ada" data-f="bil"></b> hari dengan PO). Batang yang pendek di ujung belum tentu penurunan.</p>
+    </div></div>
+</section>
+
+<section id="produk"><h2>Produk</h2><p class="sub">Kategori dan produk mana yang paling banyak dibeli, dan di mana barang paling sering ditolak.</p>
+  <p class="schema">Dari schema.xml: <span class="tag">Dimensi Produk</span> Kategori › Subkategori › Produk <span class="tag">Calculated member</span> Persen Ditolak <a class="olap" data-olap="produk">Telusuri di OLAP view</a></p>
+  <div class="grid g2">
+    <div class="card"><h3>Porsi pembelian per kategori</h3><div class="chartbox"><canvas id="cKat"></canvas></div></div>
+    <div class="card temuan"><h3>Apa yang terlihat</h3>
+      <p><b data-v="kategori.0.kategori" data-f="teks"></b> adalah kategori terbesar dengan <b data-v="kategori.0.porsi" data-f="pct"></b> nilai pembelian. Satu produk, <b data-v="produk_top.0.nama_produk" data-f="teks"></b>, menyumbang <b data-v="d.top1_porsi" data-f="pct"></b>.</p>
+      <p>Persen barang ditolak tertinggi ada di <b data-v="d.kat_tolak.kategori" data-f="teks"></b>: <b data-v="d.kat_tolak.persen_ditolak" data-f="pct"></b>.</p>
+    </div></div>
+  <div class="tscroll" style="margin-top:14px"><table id="tKat"></table></div>
+</section>
+
+<section id="vendor"><h2>Vendor</h2><p class="sub">Vendor mana yang paling banyak menerima pembelian, dan seberapa bergantung pada vendor besar.</p>
+  <p class="schema">Dari schema.xml: <span class="tag">Dimensi Vendor</span> Rating Kredit › Vendor <a class="olap" data-olap="vendor">Telusuri di OLAP view</a></p>
+  <div class="grid g2">
+    <div class="card"><h3>Sepuluh vendor terbesar</h3><div class="chartbox"><canvas id="cVen"></canvas></div></div>
+    <div class="card temuan"><h3>Apa yang terlihat</h3>
+      <p><b data-v="vendor_top.0.nama_vendor" data-f="teks"></b> menerima <b data-v="vendor_top.0.porsi" data-f="pct"></b> nilai pembelian sendirian. Sepuluh vendor teratas menerima <b data-v="konsentrasi.top10" data-f="pct"></b>.</p>
+      <p><b data-v="ringkasan.vendor_aktif" data-f="bil"></b> dari <b data-v="ringkasan.vendor_terdaftar" data-f="bil"></b> vendor terdaftar pernah menerima PO.</p>
+      <p>Persen barang ditolak tertinggi per vendor (minimal 500 unit diterima): <b data-v="vendor_tolak.nama_vendor" data-f="teks"></b>, <b data-v="vendor_tolak.persen_ditolak" data-f="pct"></b>.</p>
+    </div></div>
+  <div class="tscroll" style="margin-top:14px"><table id="tRating"></table></div>
+</section>
+
+<section id="karyawan"><h2>Karyawan</h2><p class="sub">Siapa yang menangani pembelian, dan berapa besar tiap PO yang mereka tangani.</p>
+  <p class="schema">Dari schema.xml: <span class="tag">Dimensi Karyawan</span> Jabatan › Karyawan <span class="tag">Calculated member</span> Nilai per PO <a class="olap" data-olap="karyawan">Telusuri di OLAP view</a></p>
+  <div class="grid g2">
+    <div class="card"><h3>Nilai pembelian per karyawan</h3><div class="chartbox"><canvas id="cKar"></canvas></div></div>
+    <div class="card temuan"><h3>Apa yang terlihat</h3>
+      <p><b data-v="karyawan.0.nama_karyawan" data-f="teks"></b> menangani nilai pembelian terbesar, <b data-v="karyawan.0.nilai" data-f="rp"></b> dari <b data-v="karyawan.0.po" data-f="bil"></b> PO (<b data-v="karyawan.0.nilai_per_po" data-f="rp"></b> per PO).</p>
+      <p>Ada <b data-v="d.n_kar" data-f="bil"></b> karyawan yang pernah membuat PO.</p>
+    </div></div>
+</section>
+
+<section id="pengiriman"><h2>Pengiriman</h2><p class="sub">Seberapa cepat vendor mengirim menurut metode kirim, dan metode mana yang barangnya sering ditolak.</p>
+  <p class="schema">Dari schema.xml: <span class="tag">Dimensi Metode Kirim</span> <span class="tag">Measure</span> Rata-rata Selisih Hari Kirim <a class="olap" data-olap="pengiriman">Telusuri di OLAP view</a></p>
+  <div class="grid g2">
+    <div class="card"><h3>Kinerja per metode kirim</h3><div class="tscroll" style="border:0"><table id="tKirim"></table></div></div>
+    <div class="card temuan"><h3>Apa yang terlihat</h3>
+      <p><b data-v="metode.0.nama_metode_kirim" data-f="teks"></b> punya selisih hari kirim paling kecil (<b data-v="metode.0.rata_hari" data-f="hari"></b>).</p>
+      <p><b data-v="d.metode_utama.nama_metode_kirim" data-f="teks"></b> paling banyak dipakai (<b data-v="d.metode_utama.po" data-f="bil"></b> PO), dengan selisih <b data-v="d.metode_utama.rata_hari" data-f="hari"></b>.</p>
+    </div></div>
+</section>
+
+<section id="data"><h2>Catatan data</h2><p class="sub">Hal-hal pada data dan desain star schema yang memengaruhi cara membaca angka.</p>
+  <div class="card">
+    <div class="find"><span class="ic">!</span><div><b class="t">PO tanpa tanggal kirim</b><b data-v="kualitas.belum_dikirim" data-f="bil"></b> PO tidak punya ShipDate, sehingga selisih hari kirimnya kosong dan tidak ikut rata-rata.</div></div>
+    <div class="find info"><span class="ic">i</span><div><b class="t">Definisi selisih hari kirim</b>Dihitung sebagai ShipDate dikurangi OrderDate, per baris fakta. PO dengan banyak baris lebih berpengaruh pada rata-rata.</div></div>
+    <div class="find info"><span class="ic">i</span><div><b class="t">Produk bersifat SCD tipe 2</b>dim_produk menyimpan beberapa versi biaya standar per produk. Baris fakta memakai versi yang berlaku pada tanggal pesan.</div></div>
+    <div class="find info"><span class="ic">i</span><div><b class="t">Periode tidak penuh</b>Data mulai <b data-v="ringkasan.awal" data-f="tgl"></b> dan berhenti <b data-v="ringkasan.akhir" data-f="tgl"></b>. Pakai perbandingan periode yang sama.</div></div>
+  </div>
+</section>
+
+<section id="rekomendasi"><h2>Rekomendasi</h2>
+  <div class="card recs"><ol>
+    <li><b class="t">Kelola ketergantungan pada vendor besar.</b> Sepuluh vendor teratas menerima <b data-v="konsentrasi.top10" data-f="pct"></b> nilai pembelian. Siapkan vendor cadangan untuk <b data-v="vendor_top.0.nama_vendor" data-f="teks"></b>.</li>
+    <li><b class="t">Tinjau kualitas barang di <span data-v="d.kat_tolak.kategori" data-f="teks"></span>.</b> Persen barang ditolaknya <b data-v="d.kat_tolak.persen_ditolak" data-f="pct"></b>, di atas rata-rata <b data-v="ringkasan.persen_ditolak" data-f="pct"></b>.</li>
+    <li><b class="t">Evaluasi metode kirim.</b> <b data-v="d.metode_utama.nama_metode_kirim" data-f="teks"></b> paling banyak dipakai, bandingkan kecepatannya dengan <b data-v="metode.0.nama_metode_kirim" data-f="teks"></b>.</li>
+    <li><b class="t">Laporkan perubahan dengan periode yang sama.</b> Data berhenti di <b data-v="ringkasan.akhir" data-f="tgl"></b>, sehingga total tahun terakhir tidak penuh.</li>
+  </ol></div>
+</section>
+
+<section id="jelajah"><h2>Penjelajah PO</h2><p class="sub">Saring dan cari pesanan pembelian. Nomor PO adalah degenerate dimension di tabel fakta.</p>
+  <div class="filters"><select id="fTahun"><option value="">Semua tahun</option></select><select id="fKat"><option value="">Semua kategori</option></select>
+    <input type="search" id="fCari" placeholder="Cari nomor PO atau nama vendor"></div>
+  <p class="small muted" id="jInfo"></p><div class="tscroll"><table id="tPO"></table></div>
+  <div class="pager"><button id="pPrev" type="button">Sebelumnya</button><span id="pHal" class="small muted"></span><button id="pNext" type="button">Berikutnya</button></div>
+</section>
+
+<footer class="foot">Sumber: star schema <code>dwh_kelompok_10</code> (data pembelian AdventureWorks), cube "Pembelian AdventureWorks" (<code>schema-pembelian.xml</code>). Angka bergaris bawah titik diisi dari <code>api.php?q=analisis</code>; arahkan kursor untuk melihat asalnya.</footer>
+</main>
+
+<script src="assets/config.js"></script>
+<script src="assets/app.js"></script>
+<script>
+renderNav('analysis');
+document.querySelectorAll('a.olap').forEach(a => { a.href = olapLink(a.dataset.olap); });
+const tglPendek = d => new Date(d + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+function turunan(A) {
+  const d = {}, R = A.ringkasan, g = A.pertumbuhan[A.pertumbuhan.length - 1];
+  d.g = g && Object.assign({}, g, { label: tglPendek(g.awal) + ' sampai ' + tglPendek(g.akhir) });
+  d.top1_porsi = A.produk_top[0].nilai / R.nilai_pembelian;
+  d.kat_tolak = [...A.kategori].filter(k => k.diterima > 0).sort((a, b) => b.persen_ditolak - a.persen_ditolak)[0];
+  d.metode_utama = [...A.metode].sort((a, b) => b.po - a.po)[0];
+  d.n_kar = A.karyawan.length;
+  return d;
+}
+const ambilJalur = (M, p) => p.split('.').reduce((o, k) => (o == null ? undefined : o[k]), M);
+function isiNarasi(M) {
+  document.querySelectorAll('[data-v]').forEach(el => {
+    const v = ambilJalur(M, el.dataset.v);
+    el.textContent = (fmt[el.dataset.f] || fmt.teks)(v);
+    el.title = 'Dari API: ' + el.dataset.v;
+    el.classList.toggle('basi', v === undefined);
+  });
+}
+function tabel(el, kolom, rows) {
+  let urut = null, turun = true;
+  const render = () => {
+    const r = [...rows];
+    if (urut) r.sort((a, b) => (a[urut] > b[urut] ? 1 : a[urut] < b[urut] ? -1 : 0) * (turun ? -1 : 1));
+    el.innerHTML = '<thead><tr>' + kolom.map(k => `<th class="sort ${k.n ? 'n' : ''}" data-k="${k.k}">${k.t}</th>`).join('') + '</tr></thead><tbody>' +
+      r.map(x => '<tr>' + kolom.map(k => `<td class="${k.n ? 'n' : ''}">${k.f ? k.f(x[k.k]) : esc(x[k.k])}</td>`).join('') + '</tr>').join('') + '</tbody>';
+    el.querySelectorAll('th').forEach(th => th.onclick = () => { turun = urut === th.dataset.k ? !turun : true; urut = th.dataset.k; render(); });
+  };
+  render();
+}
+const tick = { callback(v) { const t = this.getLabelForValue(v); return t.length > 20 ? t.slice(0, 19) + '…' : t; } };
+async function muat() {
+  const A = await api('analisis');
+  isiNarasi(Object.assign({}, A, { d: turunan(A) }));
+  const lb = A.per_bulan.map(b => b.tahun + '-' + String(b.bulan).padStart(2, '0'));
+  gambar('cBulan', 'bar', { labels: lb, datasets: [
+    { type: 'bar', label: 'Nilai pembelian', data: A.per_bulan.map(b => b.nilai), backgroundColor: A.per_bulan.map((b, i) => i === A.per_bulan.length - 1 ? '#B9C6D6' : WARNA[0]), yAxisID: 'y' },
+    { type: 'line', label: 'Jumlah PO', data: A.per_bulan.map(b => b.po), borderColor: WARNA[1], backgroundColor: WARNA[1], pointRadius: 0, tension: 0, yAxisID: 'y2' }] },
+    { scales: { y: { beginAtZero: true, title: { display: true, text: 'Nilai ($)' } }, y2: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'PO' } } } });
+  gambar('cKat', 'bar', { labels: A.kategori.map(k => k.kategori), datasets: [{ label: 'Porsi', data: A.kategori.map(k => k.porsi * 100), backgroundColor: WARNA[0] }] },
+    { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, title: { display: true, text: '% dari nilai pembelian' } } } });
+  tabel(tKat, [{ k: 'kategori', t: 'Kategori' }, { k: 'nilai', t: 'Nilai pembelian', n: 1, f: fmt.rp }, { k: 'porsi', t: 'Porsi', n: 1, f: fmt.pct },
+    { k: 'diterima', t: 'Qty diterima', n: 1, f: fmt.bil }, { k: 'ditolak', t: 'Qty ditolak', n: 1, f: fmt.bil }, { k: 'persen_ditolak', t: 'Persen ditolak', n: 1, f: fmt.pct }], A.kategori);
+  gambar('cVen', 'bar', { labels: A.vendor_top.map(v => v.nama_vendor), datasets: [{ label: 'Nilai pembelian', data: A.vendor_top.map(v => v.nilai), backgroundColor: WARNA[0] }] },
+    { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true }, y: { ticks: tick } } });
+  tabel(tRating, [{ k: 'rating_kredit', t: 'Rating kredit', f: v => v == null ? 'Tidak ada' : esc(v) }, { k: 'vendor', t: 'Vendor', n: 1, f: fmt.bil },
+    { k: 'nilai', t: 'Nilai pembelian', n: 1, f: fmt.rp }, { k: 'porsi', t: 'Porsi', n: 1, f: fmt.pct }], A.rating);
+  gambar('cKar', 'bar', { labels: A.karyawan.map(k => k.nama_karyawan), datasets: [{ label: 'Nilai pembelian', data: A.karyawan.map(k => k.nilai), backgroundColor: WARNA[1] }] },
+    { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true } } });
+  tabel(tKirim, [{ k: 'nama_metode_kirim', t: 'Metode kirim' }, { k: 'po', t: 'PO', n: 1, f: fmt.bil }, { k: 'rata_hari', t: 'Rata-rata hari kirim', n: 1, f: fmt.hari },
+    { k: 'persen_ditolak', t: 'Persen ditolak', n: 1, f: fmt.pct }, { k: 'nilai', t: 'Nilai pembelian', n: 1, f: fmt.rp }], A.metode);
+  [...new Set(A.per_bulan.map(b => b.tahun))].forEach(t => fTahun.add(new Option(t, t)));
+  A.kategori.forEach(k => fKat.add(new Option(k.kategori, k.kategori)));
+}
+let hal = 1, tunda;
+async function jelajah() {
+  const d = await api('po', { tahun: fTahun.value, kategori: fKat.value, cari: fCari.value.trim(), hal });
+  const maks = Math.max(1, Math.ceil(d.total / d.per_hal));
+  jInfo.textContent = fmt.bil(d.total) + ' PO cocok dengan saringan.';
+  tPO.innerHTML = '<thead><tr><th>Nomor PO</th><th>Tanggal</th><th>Vendor</th><th>Karyawan</th><th>Metode kirim</th><th class="n">Nilai</th><th class="n">Qty ditolak</th></tr></thead><tbody>' +
+    (d.rows.map(r => `<tr><td>${esc(r.nomor)}</td><td>${fmt.tgl(r.tanggal)}</td><td>${esc(r.vendor)}</td><td>${esc(r.karyawan)}</td><td>${esc(r.metode)}</td><td class="n">${fmt.rp(r.nilai)}</td><td class="n">${fmt.bil(r.ditolak)}</td></tr>`).join('')
+      || '<tr><td colspan="7" class="muted">Tidak ada PO yang cocok. Longgarkan saringan.</td></tr>') + '</tbody>';
+  pHal.textContent = `Halaman ${d.hal} dari ${maks}`; pPrev.disabled = d.hal <= 1; pNext.disabled = d.hal >= maks;
+}
+[fTahun, fKat].forEach(s => s.onchange = () => { hal = 1; jelajah().catch(e => tampilkanError(err, e)); });
+fCari.oninput = () => { clearTimeout(tunda); tunda = setTimeout(() => { hal = 1; jelajah().catch(e => tampilkanError(err, e)); }, 300); };
+pPrev.onclick = () => { hal--; jelajah(); }; pNext.onclick = () => { hal++; jelajah(); };
+muat().then(jelajah).catch(e => tampilkanError(err, e));
+</script>
+</body>
+</html>

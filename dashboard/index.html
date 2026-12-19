@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard Pembelian AdventureWorks</title>
+<!-- Chart.js dari CDN, versi dikunci -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:20px 0 10px}
+.bar h1{font-size:22px;margin:0;flex:1;min-width:220px}
+.bar label{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center}
+.dash{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.kpi .lbl{font-size:13px;color:var(--muted)}
+.kpi .val{font-size:26px;font-weight:750;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+.kpi .dlt{font-size:13px}.na{color:var(--muted)}
+.card .q{font-size:12px;color:var(--muted);margin:0 0 10px}
+.wide{grid-column:span 3}.side{grid-column:span 1}.half{grid-column:span 2}.full{grid-column:1/-1}
+@media (max-width:900px){.dash{grid-template-columns:1fr 1fr}.wide,.side,.half{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<div id="appnav"></div>
+<main class="wrap">
+  <div class="bar">
+    <h1>Dashboard Pembelian AdventureWorks</h1>
+    <!-- Filter global: berlaku untuk semua visual -->
+    <label>Tahun <select id="fTahun"><option value="">Semua</option></select></label>
+    <label>Kategori <select id="fKat"><option value="">Semua</option></select></label>
+    <!-- Diisi juga dengan mengklik batang di chart vendor -->
+    <label>Vendor <select id="fNeg"><option value="">Semua</option></select></label>
+  </div>
+  <p class="small muted" id="catPeriode" hidden></p>
+  <div class="err" id="err" hidden></div>
+
+  <div class="dash">
+    <div class="card kpi"><div class="lbl">Nilai pembelian (P1)</div><div class="val" id="kSales">–</div><div class="dlt" id="dSales"></div></div>
+    <div class="card kpi"><div class="lbl">Jumlah PO (P1)</div><div class="val" id="kOrd">–</div><div class="dlt" id="dOrd"></div></div>
+    <div class="card kpi"><div class="lbl">Vendor aktif (P3)</div><div class="val" id="kCust">–</div><div class="dlt" id="dCust"></div></div>
+    <div class="card kpi"><div class="lbl">Persen barang ditolak (P5)</div><div class="val" id="kLate">–</div><div class="dlt" id="dLate"></div></div>
+
+    <div class="card wide"><h3>Tren pembelian per bulan</h3><p class="q">P1. Bagaimana nilai pembelian bergerak dari bulan ke bulan? Pilih kategori di atas untuk melihat satu kategori.<span class="fokus"></span></p><div class="chartbox"><canvas id="cTren"></canvas></div></div>
+    <div class="card side"><h3>Produk dengan pembelian terbesar</h3><p class="q">P2. 10 produk dengan nilai pembelian terbesar.<span class="fokus"></span></p><div class="chartbox"><canvas id="cTop"></canvas></div></div>
+    <div class="card half"><h3>Pembelian per vendor (10 teratas)</h3><p class="q">P3. Vendor mana yang paling banyak menerima pembelian? <b>Klik batang</b> untuk memfilter seluruh dashboard. Klik lagi untuk melepas.</p><div class="chartbox"><canvas id="cNeg"></canvas></div></div>
+    <div class="card half"><h3>Pembelian per karyawan (pembeli)</h3><p class="q">P4. Siapa yang menangani nilai pembelian terbesar?<span class="fokus"></span></p><div class="chartbox"><canvas id="cKar"></canvas></div></div>
+    <div class="card full"><h3>Kinerja metode pengiriman</h3><p class="q">P5. Metode kirim mana yang paling cepat dan paling sedikit barang ditolak?<span class="fokus"></span></p><div class="tscroll" style="border:0"><table id="tKirim"></table></div></div>
+  </div>
+
+  <footer class="foot">Sumber: star schema <code>dwh_kelompok_10</code>, dibuat dari data pembelian AdventureWorks. Penjelasan temuan ada di laman <a href="analysis.html">Analysis</a>.</footer>
+</main>
+
+<script src="assets/config.js"></script>
+<script src="assets/app.js"></script>
+<script>
+renderNav('dashboard');
+const filter = () => ({ tahun: fTahun.value, kategori: fKat.value, vendor: fNeg.value });
+// Chart negara tidak difilter oleh negara yang dipilih, agar semua negara tetap terlihat dan bisa diklik
+const filterTanpaNegara = () => ({ tahun: fTahun.value, kategori: fKat.value });
+
+// Klik batang negara: pilih negara itu, atau lepas jika negara yang sama diklik lagi
+function pilihNegara(n) {
+  fNeg.value = fNeg.value === n ? '' : n;
+  muat();
+}
+const tglPendek = d => new Date(d + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+
+// Perubahan dibanding periode yang sama tahun lalu. "baikTurun": untuk angka yang lebih baik jika turun (keterlambatan).
+let pembanding = '';
+function delta(el, kini, lalu, jenis, baikTurun) {
+  const e = document.getElementById(el);
+  if (kini == null || lalu == null) { e.className = 'dlt na'; e.textContent = fTahun.value ? 'Tidak ada pembanding tahun lalu' : ''; return; }
+  const d = jenis === 'pp' ? (kini - lalu) * 100 : (lalu ? (kini - lalu) / lalu * 100 : null);
+  if (d == null) { e.className = 'dlt na'; e.textContent = 'Tidak ada pembanding tahun lalu'; return; }
+  e.className = 'dlt ' + ((d >= 0) !== !!baikTurun ? 'up' : 'down');
+  e.textContent = (d >= 0 ? '▲ ' : '▼ ') + Math.abs(d).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + (jenis === 'pp' ? ' poin' : '%') + ' dari ' + pembanding;
+}
+
+async function muat() {
+  try {
+    const [kpi, tren, top, neg, kar, kirim] = await Promise.all(
+      ['kpi', 'tren', 'produk_top', 'vendor', 'karyawan', 'pengiriman'].map(q => api(q, q === 'vendor' ? filterTanpaNegara() : filter())));
+    const neg0 = fNeg.value;
+    document.querySelectorAll('.fokus').forEach(e => { e.textContent = neg0 ? ` Vendor: ${neg0}.` : ''; });
+
+    // Nilai KPI: setahun penuh (atau seluruh data). Perubahan: periode yang sama-sama ada datanya.
+    const k = kpi.sekarang, b = kpi.banding;
+    kSales.textContent = fmt.rp(k.nilai_pembelian);
+    kOrd.textContent   = fmt.bil(k.jumlah_po);
+    kCust.textContent  = fmt.bil(k.vendor_aktif);
+    kLate.textContent  = fmt.pct(k.persen_ditolak);
+    if (b) {
+      const p = b.periode;
+      pembanding = `${tglPendek(p.awal_lalu)}–${tglPendek(p.akhir_lalu)} ${p.awal_lalu.slice(0, 4)}`;
+      catPeriode.textContent = `Perubahan dihitung untuk ${tglPendek(p.awal)}–${tglPendek(p.akhir)} ${fTahun.value}, dibanding periode yang sama tahun lalu. Hanya periode yang ada datanya di kedua tahun yang dibandingkan.`;
+    } else catPeriode.textContent = '';
+    if (neg0) catPeriode.textContent += ` Filter vendor aktif: semua angka hanya untuk vendor ${neg0}, kecuali chart vendor.`;
+    catPeriode.hidden = !catPeriode.textContent;
+    delta('dSales', b?.ini.nilai_pembelian, b?.lalu.nilai_pembelian);
+    delta('dOrd',   b?.ini.jumlah_po, b?.lalu.jumlah_po);
+    delta('dCust',  b?.ini.vendor_aktif, b?.lalu.vendor_aktif);
+    delta('dLate',  b?.ini.persen_ditolak, b?.lalu.persen_ditolak, 'pp', true);
+
+    // Tren: satu tahun selalu 12 bulan. Bulan tanpa penjualan = 0; bulan di luar periode data = null (tidak digambar).
+    const r = kpi.rentang;
+    const label = x => fTahun.value ? BULAN[x.bulan - 1] : x.tahun + '-' + String(x.bulan).padStart(2, '0');
+    const labels = fTahun.value ? BULAN : [...new Set(tren.map(label))].sort();
+    const adaData = i => !fTahun.value || !r || (i + 1 >= r.b1 && i + 1 <= r.b2);
+    // Satu garis saja: delapan garis kategori sekaligus terlalu ramai untuk dibaca
+    const perBulan = {};
+    tren.forEach(x => { perBulan[label(x)] = (perBulan[label(x)] || 0) + x.nilai; });
+    gambar('cTren', 'line', { labels, datasets: [{
+      label: fKat.value || 'Semua kategori', borderColor: WARNA[0], backgroundColor: WARNA[0], tension: 0, pointRadius: 2,
+      data: labels.map((lb, j) => adaData(j) ? (perBulan[lb] || 0) : null) }] },
+      { scales: { y: { beginAtZero: true } }, plugins: { legend: { display: false } } });
+
+    gambar('cTop', 'bar', { labels: top.map(x => x.nama_produk),
+      datasets: [{ label: 'Nilai pembelian', data: top.map(x => x.nilai), backgroundColor: WARNA[0] }] },
+      { indexAxis: 'y', plugins: { legend: { display: false } },
+        scales: { y: { ticks: { callback(v) { const t = this.getLabelForValue(v); return t.length > 16 ? t.slice(0, 15) + '…' : t; } } } } });
+
+    // Negara terpilih berwarna penuh, negara lain dipudarkan
+    gambar('cNeg', 'bar', { labels: neg.map(x => x.nama_vendor),
+      datasets: [{ label: 'Nilai pembelian', data: neg.map(x => x.nilai),
+        backgroundColor: neg.map(x => !neg0 || x.nama_vendor === neg0 ? WARNA[0] : 'rgba(29,95,166,.22)') }] },
+      { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true } },
+        onClick: (e, el, chart) => { if (el.length) pilihNegara(chart.data.labels[el[0].index]); },
+        onHover: (e, el) => { e.native.target.style.cursor = el.length ? 'pointer' : 'default'; } });
+
+    gambar('cKar', 'bar', { labels: kar.map(x => x.nama_karyawan),
+      datasets: [{ label: 'Nilai pembelian', data: kar.map(x => x.nilai), backgroundColor: WARNA[1] }] },
+      { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true } } });
+
+    tKirim.innerHTML = '<tr><th>Metode kirim</th><th class="n">Jumlah PO</th><th class="n">Rata-rata hari kirim</th><th class="n">Qty ditolak</th><th class="n">Persen ditolak</th><th class="n">Nilai pembelian</th></tr>' +
+      kirim.map(x => `<tr><td>${esc(x.nama_metode_kirim)}</td><td class="n">${fmt.bil(x.po)}</td><td class="n">${fmt.hari(x.rata_hari)}</td><td class="n">${fmt.bil(x.ditolak)}</td><td class="n">${fmt.pct(x.persen_ditolak)}</td><td class="n">${fmt.rp(x.nilai)}</td></tr>`).join('');
+    err.hidden = true;
+  } catch (e) { tampilkanError(err, e); }
+}
+
+async function awal() {
+  const [tahun, kat, neg] = await Promise.all([api('tahun'), api('kategori_list'), api('vendor_list')]);
+  tahun.forEach(t => fTahun.add(new Option(t, t)));
+  kat.forEach(k => fKat.add(new Option(k, k)));
+  neg.forEach(n => fNeg.add(new Option(n, n)));
+  fTahun.value = String(tahun[tahun.length - 1]);
+  fTahun.onchange = fKat.onchange = fNeg.onchange = muat;
+  muat();
+}
+awal().catch(e => tampilkanError(err, e));
+</script>
+</body>
+</html>
