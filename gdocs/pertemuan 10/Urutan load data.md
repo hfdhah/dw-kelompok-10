@@ -4,7 +4,8 @@ Proses loading data pada Data Warehouse Kelompok 10 dilakukan secara bertahap me
 
 Adapun urutan proses ETL pada Data Warehouse pembelian adalah sebagai berikut:
 
-![][image1] 
+<img width="435" height="258" alt="image" src="https://github.com/user-attachments/assets/813136e2-3408-4f36-9bd7-028b191cdb7a" />
+
 
 **1\. Extract Data dari Database Sumber**
 
