@@ -35,8 +35,7 @@ Rincian Transformasi per file dimensi
 
   FROM stg\_vendor;
 
-<img width="467" height="242" alt="image" src="https://github.com/user-attachments/assets/501b07bb-797d-4c17-80dc-d91840e8b642" />
-
+<img width="466" height="246" alt="image" src="https://github.com/user-attachments/assets/25a820a7-63f5-4214-ab9d-4315eabd833f" />
 
 2. dim\_metode\_kirim.ktr  
 * Tabel sumber: stg\_shipmethod  
@@ -53,7 +52,7 @@ Rincian Transformasi per file dimensi
 
   FROM stg\_shipmethod;
 
-<img width="467" height="246" alt="image" src="https://github.com/user-attachments/assets/5d230525-0d92-4e8b-92d7-01ec3348288d" />
+<img width="470" height="244" alt="image" src="https://github.com/user-attachments/assets/da1eee49-7023-4344-b731-40d745483b32" />
 
 
 3. dim\_karyawan.ktr  
@@ -73,4 +72,5 @@ Rincian Transformasi per file dimensi
 
   JOIN stg\_person p ON e.BusinessEntityID \= p.BusinessEntityID;
 
-<img width="467" height="245" alt="image" src="https://github.com/user-attachments/assets/7832dfb1-a903-42e1-884e-c43865d8a2ea" />
+<img width="467" height="242" alt="image" src="https://github.com/user-attachments/assets/50ed8989-54b3-4474-b54e-046034357c30" />
+
